@@ -1,0 +1,97 @@
+# web/WAS 3계층 학습 랩 — NGINX(LB) → Tomcat ×2 + Apache(정적) + MySQL + Redis
+services:
+
+  # ── L7 진입점: 리버스 프록시 + 로드밸런서 ──
+  nginx:
+    image: nginx:1.29   # 1.27 → 1.29 업그레이드 완료 (패치 실습)
+    container_name: lab-nginx
+    ports:
+      - "8080:80"      # http 진입점 (호스트 8080)
+      - "8443:443"     # https (TLS 실습 후 활성화)
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      tomcat1:
+        condition: service_healthy
+      tomcat2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ── WAS 2대: 동일 앱, LB 대상 ──
+  tomcat1:
+    image: tomcat:10.1-jdk17
+    container_name: lab-tomcat1
+    volumes:
+      - ./tomcat/webapp:/usr/local/tomcat/webapps/ROOT:ro
+    environment:
+      - NODE_NAME=tomcat1        # JSP에서 어느 노드가 응답했는지 표시
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  tomcat2:
+    image: tomcat:10.1-jdk17
+    container_name: lab-tomcat2
+    volumes:
+      - ./tomcat/webapp:/usr/local/tomcat/webapps/ROOT:ro
+    environment:
+      - NODE_NAME=tomcat2
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  # ── 정적/동적 분리 실습: Apache 가상호스트 ──
+  apache:
+    image: httpd:2.4
+    container_name: lab-apache
+    ports:
+      - "8081:80"
+    volumes:
+      - ./apache/httpd-vhosts.conf:/usr/local/apache2/conf/extra/httpd-vhosts.conf:ro
+      - ./html:/usr/local/apache2/htdocs:ro
+    healthcheck:
+      test: ["CMD", "httpd", "-t"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  # ── DB: 설치·초기화·백업 실습 대상 ──
+  mysql:
+    image: mysql:8.0
+    container_name: lab-mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:?.env 파일에 설정 필요}
+      - MYSQL_DATABASE=labdb
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ── 캐시/세션 스토어: 장애 실습 대상 ──
+  redis:
+    image: redis:7
+    container_name: lab-redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  mysql-data:

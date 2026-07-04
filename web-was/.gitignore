@@ -1,0 +1,6 @@
+.env
+nginx/certs/*.key
+nginx/certs/*.crt
+
+# 로컬 학습 기록 — 공개 제외
+docs/
