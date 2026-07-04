@@ -1,0 +1,15 @@
+# Service(NodePort) — pod들 앞의 고정 진입점 + L4 분산
+# kind extraPortMappings로 호스트 8090 → NodePort 30080 연결
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx
+  namespace: infra-lab
+spec:
+  type: NodePort
+  selector:
+    app: nginx          # 이 라벨의 pod들로 트래픽 분산 (readiness 통과한 pod만)
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080

@@ -1,0 +1,61 @@
+# MySQL StatefulSet — 상태 있는 워크로드의 표준 형태
+# 실습 포인트: Deployment와의 차이 — 고정된 pod 이름(mysql-0), PVC로 데이터 영속,
+#              headless Service로 개별 pod DNS(mysql-0.mysql)
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: infra-lab
+spec:
+  clusterIP: None        # headless — pod별 고정 DNS 제공
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: infra-lab
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          envFrom:
+            - secretRef:
+                name: mysql-credentials   # Secret에서 환경변수 주입
+          ports:
+            - containerPort: 3306
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h localhost -p$MYSQL_ROOT_PASSWORD"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+  # pod가 죽어도 데이터가 남는 이유 — PVC는 pod 생명주기와 분리
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

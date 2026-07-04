@@ -1,0 +1,5 @@
+# 학습 네임스페이스 — 리소스 격리·일괄 삭제 단위
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra-lab

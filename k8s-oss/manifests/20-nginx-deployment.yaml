@@ -1,0 +1,55 @@
+# nginx Deployment — 무상태 워크로드의 표준 형태
+# 실습 포인트: replica 2, liveness/readiness probe, rolling update 전략
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+  namespace: infra-lab
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0    # 무중단: 새 pod가 ready 되기 전에 기존 pod를 죽이지 않는다
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.29
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: content
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+          # liveness: 살아있나 — 실패 시 컨테이너 재시작
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # readiness: 트래픽 받을 준비 됐나 — 실패 시 Service에서 제외 (재시작 아님)
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: content
+          configMap:
+            name: nginx-content

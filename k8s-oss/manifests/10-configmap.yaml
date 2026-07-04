@@ -1,0 +1,16 @@
+# ConfigMap — 설정을 이미지와 분리하는 k8s 기본 패턴
+# nginx가 서빙할 정적 페이지를 여기서 주입 (이미지 재빌드 없이 내용 변경 가능)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-content
+  namespace: infra-lab
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html><head><meta charset="UTF-8"><title>k8s lab</title></head>
+    <body style="font-family: monospace;">
+      <h1>infra-lab-k8s-oss</h1>
+      <p>이 페이지는 ConfigMap으로 주입되어 nginx Deployment(replica 2)가 서빙한다.</p>
+      <p>버전: v2 — rolling update로 무중단 배포됨 (day-02 실습).</p>
+    </body></html>
