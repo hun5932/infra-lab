@@ -1,0 +1,25 @@
+# Prometheus 스크레이프 설정 — 학습 랩
+# 실습용으로 짧은 간격(5s) — 알람 반응을 빨리 관찰하기 위함. 운영 환경은 15s~1m이 일반적.
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s   # 알람 룰 평가 주기
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  # 프로메테우스 자기 자신
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # 호스트(도커 VM) 리소스
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # 데모 nginx (exporter 경유) — 이 타깃을 죽이면 up==0 알람 실습
+  - job_name: nginx
+    static_configs:
+      - targets: ["nginx-exporter:9113"]

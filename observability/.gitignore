@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+synthetic_events.csv
+.venv/
+
+# 로컬 학습 기록 — 공개 제외
+docs/
+ev.csv

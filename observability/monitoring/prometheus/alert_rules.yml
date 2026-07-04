@@ -1,0 +1,24 @@
+# 알람 룰 — 다운타임 감지 = SLA 위반 시뮬레이션
+# 실습: docker stop obs-nginx-exporter → 15초 뒤 /alerts에서 TargetDown이 FIRING 되는지 관찰
+
+groups:
+  - name: availability
+    rules:
+      # 어떤 스크레이프 타깃이든 내려가면 발화 — "다운타임 시작" 신호
+      - alert: TargetDown
+        expr: up == 0
+        for: 15s              # 순단 오탐 방지 — 15초 지속 시 발화 (운영 환경은 1~5m이 일반적)
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} 타깃 다운 ({{ $labels.instance }})"
+          description: "15초 이상 스크레이프 실패 — 다운타임 집계 시작 지점"
+
+      # 30일 이동 가동률이 99.9% 아래로 — SLA 위반 경고 (개념 시연용)
+      - alert: AvailabilityBelowSlo
+        expr: avg_over_time(up[30d]) < 0.999
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} 30일 가동률 SLO(99.9%) 미달"
